@@ -55,4 +55,4 @@ jobs:
           pip install pytest cryptography
       - name: Run pytest
         run: |
-          pytest -q
+          python -m pytest -q
