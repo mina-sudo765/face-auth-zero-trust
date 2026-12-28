@@ -4,7 +4,8 @@
 **英数字ID（例: `FAC-XXXXXXXX`）× 特徴ベクトル（Embedding）** を中心に管理する顔認証システムのスターターキットです。
 
 ## 構成
-- `.github/workflows/ci-security.yml`: シークレット検知、SQLiteスキーマ検証、JS構文チェック、pytest
+- `.github/workflows/ci-security.yml`: シークレット検知、SQLiteスキーマ検証、JS構文チェック、pytest、Dockerビルド／起動検証
+- `Dockerfile` / `.dockerignore`: API サーバーの非 root コンテナイメージ定義
 - `docs/`: GitHub Pages 向けフロントエンド（リアルタイム顔枠描画・ミラー補正・2FAフォールバック）
 - `migrations/001_init_schema.sql`: データベーススキーマ
 - `backend/`: FastAPI ベースの API サーバーひな形と暗号化・照合モジュール
@@ -49,6 +50,38 @@ curl http://127.0.0.1:8000/health
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+
+## コンテナ起動・クラウドデプロイ
+
+`Dockerfile` は非 root ユーザー（`appuser`）で実行され、`PORT` 環境変数（既定 `8000`）および `FACE_AUTH_ENV=production`（既定）に対応しています。実キーや `.env`、`docs/`、`tests/` は `.dockerignore` でビルドコンテキストから除外されます。
+
+### ローカルでのビルド・起動
+
+```bash
+docker build -t face-auth-api:local .
+
+export FACE_AUTH_KEK_B64="$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())')"
+mkdir -p ./local-data
+
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -v "$(pwd)/local-data:/data" \
+  -e FACE_AUTH_ENV=production \
+  -e FACE_AUTH_KEK_B64="$FACE_AUTH_KEK_B64" \
+  -e FACE_AUTH_DB_PATH=/data/face_auth.sqlite3 \
+  -e FACE_AUTH_CORS_ORIGINS="https://mina-sudo765.github.io,http://localhost:8000,http://127.0.0.1:8000" \
+  face-auth-api:local
+```
+
+起動後に `curl http://127.0.0.1:8000/health` で `status: "ok"` と `ephemeral_dev_key: false` を確認できます。
+
+### クラウド（Cloud Run / Fly.io / Render 等）で設定する環境変数
+- `FACE_AUTH_ENV=production`
+- `FACE_AUTH_KEK_B64`: シークレットマネージャ等で注入した 32 バイト Base64 鍵（イメージやリポジトリに含めない）
+- `FACE_AUTH_CORS_ORIGINS`: フロントエンドのオリジン（例: `https://mina-sudo765.github.io`）
+- `FACE_AUTH_DB_PATH`: 永続ボリューム上の SQLite パス（既定 `/data/face_auth.sqlite3`）
+- `PORT`: プラットフォームが割り当てる待受ポート（既定 `8000`）
+
+※ SQLite は単一インスタンス／永続ディスク向けです。複数インスタンスへ水平スケールする本番運用では PostgreSQL 等のマネージド DB および KMS へ移行してください。
 
 ## フロントエンドからの接続先 URL 設定方法
 
