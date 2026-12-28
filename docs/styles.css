@@ -46,7 +46,10 @@ canvas {
 }
 
 .state-idle { background: #555; }
+.state-IDLE { background: #555; }
 .state-scanning { background: #2563eb; }
+.state-SCANNING { background: #2563eb; }
+.state-ENROLLED,
 .state-MATCH_ACCEPTED { background: #16a34a; }
 .state-GRAY_ZONE_CHALLENGE { background: #ca8a04; }
 .state-DUPLICATE_CONFLICT,

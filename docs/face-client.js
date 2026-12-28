@@ -1,6 +1,44 @@
 import { renderFaceOverlay } from "./overlay-renderer.js";
 
-const API_BASE = "https://auth-api.example.internal";
+const DEFAULT_API_BASE = "https://auth-api.example.internal";
+
+function normalizeApiBase(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    const parsed = new URL(raw.trim());
+    const isLocalHttp =
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    if (parsed.protocol !== "https:" && !isLocalHttp) return null;
+    return parsed.origin + parsed.pathname.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function resolveApiBase() {
+  const globalOverride = normalizeApiBase(window.FACE_AUTH_API_BASE);
+  if (globalOverride) return globalOverride;
+
+  const metaTag = document.querySelector('meta[name="face-auth-api-base"]');
+  const metaOverride = normalizeApiBase(metaTag?.getAttribute("content"));
+  if (metaOverride) return metaOverride;
+
+  const params = new URLSearchParams(window.location.search);
+  const queryOverride = normalizeApiBase(params.get("api_base"));
+  if (queryOverride) return queryOverride;
+
+  try {
+    const storedOverride = normalizeApiBase(localStorage.getItem("face_auth_api_base"));
+    if (storedOverride) return storedOverride;
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+
+  return DEFAULT_API_BASE;
+}
+
+const API_BASE = resolveApiBase();
 const REQUIRED_STABLE_FRAMES = 8;
 const COOLDOWN_MS = 1200;
 
@@ -91,7 +129,12 @@ async function sendFrameForAuth(frameCanvas, primaryFace) {
       body: form,
       credentials: "include"
     });
-    const data = await res.json();
+    let data = {};
+    try {
+      data = await res.json();
+    } catch {
+      data = {};
+    }
 
     if (!res.ok) {
       setUiState("REJECTED", `拒否: ${data.reason_code || res.status}`, data.reason_code || "ERR");

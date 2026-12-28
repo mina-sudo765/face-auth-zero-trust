@@ -1,5 +1,6 @@
 const STATE_STYLE = {
   SCANNING: { color: "#38bdf8", label: "SCANNING" },
+  ENROLLED: { color: "#22c55e", label: "ENROLLED" },
   MATCH_ACCEPTED: { color: "#22c55e", label: "MATCH_ACCEPTED" },
   GRAY_ZONE_CHALLENGE: { color: "#eab308", label: "GRAY_ZONE_CHALLENGE" },
   DUPLICATE_CONFLICT: { color: "#ef4444", label: "DUPLICATE_CONFLICT" },
