@@ -5,7 +5,7 @@
 
 ## 構成
 - `.github/workflows/ci-security.yml`: シークレット検知、SQLiteスキーマ検証、JS構文チェック、pytest、Dockerビルド／起動検証
-- `Dockerfile` / `.dockerignore`: API サーバーの非 root コンテナイメージ定義
+- `Dockerfile` / `.dockerignore` / `docker-compose.yml`: API サーバーの非 root コンテナ定義と永続ボリューム付き Compose 設定
 - `docs/`: GitHub Pages 向けフロントエンド（リアルタイム顔枠描画・ミラー補正・2FAフォールバック）
 - `migrations/001_init_schema.sql`: データベーススキーマ
 - `backend/`: FastAPI ベースの API サーバーひな形と暗号化・照合モジュール
@@ -73,6 +73,23 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 ```
 
 起動後に `curl http://127.0.0.1:8000/health` で `status: "ok"` と `ephemeral_dev_key: false` を確認できます。
+
+### Docker Compose で一発起動（永続ボリューム・セキュリティ制限付き）
+
+```bash
+cp .env.example .env
+# .env 内の FACE_AUTH_KEK_B64 に以下で生成した値を設定（.env は .gitignore 済み）
+python3 -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())'
+
+docker compose up -d --build
+curl http://127.0.0.1:8000/health
+
+# 停止（永続ボリューム face_auth_data のデータは保持されます）
+docker compose down
+# データを含めて完全に削除する場合のみ: docker compose down -v
+```
+
+`docker-compose.yml` は `read_only: true`・`cap_drop: [ALL]`・`no-new-privileges:true`・ループバック限定バインド（`127.0.0.1:8000`）で起動し、SQLite ファイルは名前付きボリューム `face_auth_data`（コンテナ内 `/data`）に永続化されます。`FACE_AUTH_KEK_B64` が未設定の場合は設定検証段階でエラーとなり起動しません（Fail-Closed）。
 
 ### クラウド（Cloud Run / Fly.io / Render 等）で設定する環境変数
 - `FACE_AUTH_ENV=production`

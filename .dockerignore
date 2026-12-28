@@ -24,3 +24,4 @@ dist/
 build/
 README.md
 requirements-dev.txt
+docker-compose.yml

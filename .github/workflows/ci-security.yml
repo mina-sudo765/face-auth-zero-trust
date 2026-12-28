@@ -100,3 +100,41 @@ jobs:
           assert body["ephemeral_dev_key"] is False, body
           print("Container health check OK")
           EOF
+
+      - name: Validate docker-compose.yml (fail-closed and resolved config)
+        run: |
+          if env -u FACE_AUTH_KEK_B64 docker compose config -q; then
+            echo "docker compose unexpectedly accepted missing FACE_AUTH_KEK_B64"
+            exit 1
+          fi
+          echo "Compose missing-KEK fail-closed check OK"
+          TEST_KEK="$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())')"
+          FACE_AUTH_KEK_B64="$TEST_KEK" docker compose config -q
+          echo "Compose config OK"
+
+      - name: Smoke test docker compose up with persistent volume
+        run: |
+          TEST_KEK="$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())')"
+          export FACE_AUTH_KEK_B64="$TEST_KEK"
+          export FACE_AUTH_ENV=production
+          export FACE_AUTH_CORS_ORIGINS="https://mina-sudo765.github.io"
+          trap 'docker compose down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
+          docker compose up -d --build
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health >/tmp/compose-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          cat /tmp/compose-health.json
+          python3 - <<'EOF'
+          import json
+          with open("/tmp/compose-health.json", "r", encoding="utf-8") as f:
+              body = json.load(f)
+          assert body["status"] == "ok", body
+          assert body["embedder_mode"] == "stub", body
+          assert body["ephemeral_dev_key"] is False, body
+          print("Compose health check OK")
+          EOF
+          docker compose exec -T face-auth-api test -f /data/face_auth.sqlite3
+          echo "Compose persistent volume DB check OK"
