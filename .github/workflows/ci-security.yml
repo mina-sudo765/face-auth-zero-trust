@@ -1,0 +1,58 @@
+name: CI Security & Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-and-schema-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for forbidden private key / secret patterns
+        run: |
+          if grep -rnE "BEGIN (RSA|EC|OPENSSH|PGP) PRIVATE KEY|AES_MASTER_KEY|SECRET_SALT" docs backend migrations; then
+            echo "Forbidden secret material detected in repository"
+            exit 1
+          fi
+
+      - name: Validate SQLite schema syntax
+        run: |
+          python3 - <<'EOF'
+          import sqlite3
+          conn = sqlite3.connect(":memory:")
+          with open("migrations/001_init_schema.sql", "r", encoding="utf-8") as f:
+              conn.executescript(f.read())
+          conn.close()
+          print("Schema OK")
+          EOF
+
+  frontend-syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JS syntax with Node
+        run: |
+          node --check docs/overlay-renderer.js
+          node --check docs/face-client.js
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal test deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest cryptography
+      - name: Run pytest
+        run: |
+          pytest -q

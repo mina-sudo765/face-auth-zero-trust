@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Cache-Control" content="no-store" />
+  <title>Face Auth Console</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>顔認証コンソール（リアルタイム枠表示）</h1>
+
+    <div class="controls">
+      <label>
+        モード
+        <select id="modeSelect">
+          <option value="verify">認証 (verify)</option>
+          <option value="enroll">登録 (enroll)</option>
+        </select>
+      </label>
+      <label>
+        外部ID（任意）
+        <input id="externalIdInput" type="text" placeholder="EMP-00123" autocomplete="off" />
+      </label>
+      <button id="startBtn" type="button">カメラ開始</button>
+      <button id="stopBtn" type="button" disabled>停止</button>
+    </div>
+
+    <div class="viewport">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <div class="status-bar">
+      <span id="stateBadge" class="badge state-idle">IDLE</span>
+      <span id="statusText">待機中</span>
+    </div>
+
+    <div id="fallbackBox" class="fallback hidden">
+      <strong>追加認証（2FA / 再撮影）が必要です</strong>
+      <p id="fallbackReason"></p>
+      <input id="otpInput" type="text" inputmode="numeric" placeholder="ワンタイムコードを入力" />
+      <button id="otpSubmitBtn" type="button">2FAで続行</button>
+    </div>
+  </main>
+
+  <script type="module" src="./face-client.js"></script>
+</body>
+</html>
